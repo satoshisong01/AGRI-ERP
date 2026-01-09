@@ -1,66 +1,103 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+'use client';
+
+import { useState, useEffect } from 'react';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+  Filler,
+} from 'chart.js';
+import Sidebar from './components/Sidebar';
+import Header from './components/Header';
+import DashboardTab from './components/DashboardTab';
+import IntakeTab from './components/IntakeTab';
+import ProductionTab from './components/ProductionTab';
+import InventoryTab from './components/InventoryTab';
+import SalesTab from './components/SalesTab';
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+  Filler
+);
 
 export default function Home() {
-  return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchData = async () => {
+    try {
+      const res = await fetch('/api/agri');
+      const json = await res.json();
+      setData(json);
+      setLoading(false);
+    } catch (err) {
+      console.error(err);
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+    const interval = setInterval(fetchData, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const getTitle = () => {
+    const titles: { [key: string]: string } = {
+      dashboard: '통합 경영 정보 시스템',
+      intake: '원물 입고 및 품질 관리 (QC)',
+      production: '생산 계획 및 공정 최적화',
+      inventory: '스마트 재고 관리 및 출고 추천',
+      sales: '판매 분석 및 AI 수요 예측',
+    };
+    return titles[activeTab] || '';
+  };
+
+  if (loading || !data) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-gray-100">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-green-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600 font-bold">AI 데이터 분석 중...</p>
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-gray-100 text-gray-800 font-sans">
+      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <main className="flex-1 flex flex-col h-full overflow-hidden">
+        <Header title={getTitle()} />
+        <div className="flex-1 overflow-y-auto p-6 scroll-smooth pb-24 md:pb-6">
+          {activeTab === 'dashboard' && <DashboardTab data={data} />}
+          {activeTab === 'intake' && (
+            <IntakeTab intakeList={data.intakeList} refreshData={fetchData} />
+          )}
+          {activeTab === 'production' && (
+            <ProductionTab productionList={data.productionList} />
+          )}
+          {activeTab === 'inventory' && (
+            <InventoryTab inventoryList={data.inventoryList} />
+          )}
+          {activeTab === 'sales' && <SalesTab charts={data.charts} />}
         </div>
       </main>
+      {/* 모바일 하단 네비게이션은 필요시 Sidebar 컴포넌트 내부나 별도 컴포넌트로 분리 가능 */}
     </div>
   );
 }
